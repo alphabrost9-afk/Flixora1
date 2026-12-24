@@ -1,0 +1,6 @@
+{
+  "name": "Flixora",
+  "description": "Premium dark cinematic entertainment app for Movies, Anime, Web Series, Bollywood, Hollywood, and South Indian content with Firebase Auth, Firestore, user profiles, and an Admin Panel.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

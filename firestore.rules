@@ -1,0 +1,336 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Admin verified strictly via Firebase Auth verified Google email token
+    function isAdmin() {
+      return isSignedIn() &&
+             request.auth.token.email == 'hbpoint9@gmail.com' &&
+             request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUsername(u) {
+      return u is string && u.size() >= 3 && u.size() <= 30 && u.matches('^[a-zA-Z0-9._]+$');
+    }
+
+    function isValidUsernameLower(u) {
+      return u is string && u.size() >= 3 && u.size() <= 30 && u.matches('^[a-z0-9._]+$');
+    }
+
+    function isValidUrl(url) {
+      return url is string &&
+             url.size() <= 1000 &&
+             (url.size() == 0 || url.matches('^https?://.+'));
+    }
+
+    function isValidAvatar(pic) {
+      return pic is string &&
+             (pic.size() == 0 ||
+              (pic.size() <= 1000 && pic.matches('^https?://.+')) ||
+              (pic.size() <= 200000 && pic.matches('^data:image/(jpeg|jpg|png|webp);base64,.+')));
+    }
+
+    function isNotBlocked() {
+      return isSignedIn() &&
+             (!exists(/databases/$(database)/documents/users/$(request.auth.uid)) ||
+              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.blocked == false);
+    }
+
+    function isValidCategory(cat) {
+      return cat in [
+        'Movies',
+        'Anime',
+        'Web Series',
+        'Bollywood',
+        'Hollywood',
+        'South Indian',
+        'Korean Series',
+        'Animated Movies',
+        'Other Content'
+      ];
+    }
+
+    function isValidContentType(t) {
+      return t in ['movie', 'anime', 'web_series'];
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+             data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 80 &&
+             isValidUsername(data.username) &&
+             isValidUsernameLower(data.usernameLower) &&
+             data.username.lower() == data.usernameLower &&
+             (!('profilePic' in data) || isValidAvatar(data.profilePic)) &&
+             (!('bio' in data) || (data.bio is string && data.bio.size() <= 300)) &&
+             (!('instagramLink' in data) || isValidUrl(data.instagramLink)) &&
+             (!('telegramLink' in data) || isValidUrl(data.telegramLink)) &&
+             data.blocked is bool &&
+             data.role in ['user', 'admin'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidUsernameClaim(data, usernameLower) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+             data.usernameLower == usernameLower &&
+             isValidUsernameLower(data.usernameLower) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidMediaContent(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 150 &&
+             isValidContentType(data.type) &&
+             isValidUrl(data.posterUrl) &&
+             (!('bannerUrl' in data) || isValidUrl(data.bannerUrl)) &&
+             data.description is string && data.description.size() <= 3000 &&
+             data.releaseYear is int && data.releaseYear >= 1900 && data.releaseYear <= 2100 &&
+             data.genre is string && data.genre.size() >= 1 && data.genre.size() <= 100 &&
+             data.duration is string && data.duration.size() <= 50 &&
+             isValidCategory(data.category) &&
+             isValidUrl(data.streamUrl) &&
+             isValidUrl(data.downloadUrl) &&
+             (!('featured' in data) || data.featured is bool) &&
+             (!('trending' in data) || data.trending is bool) &&
+             (!('popular' in data) || data.popular is bool) &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSeason(data) {
+      return isValidId(data.contentId) &&
+             data.seasonNumber is int && data.seasonNumber >= 1 && data.seasonNumber <= 200 &&
+             (!('seasonTitle' in data) || (data.seasonTitle is string && data.seasonTitle.size() <= 120)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidEpisode(data) {
+      return isValidId(data.contentId) &&
+             isValidId(data.seasonId) &&
+             data.seasonNumber is int && data.seasonNumber >= 1 && data.seasonNumber <= 200 &&
+             data.episodeNumber is int && data.episodeNumber >= 1 && data.episodeNumber <= 5000 &&
+             data.episodeTitle is string && data.episodeTitle.size() >= 1 && data.episodeTitle.size() <= 150 &&
+             (!('episodePoster' in data) || isValidUrl(data.episodePoster)) &&
+             (!('episodeDescription' in data) || (data.episodeDescription is string && data.episodeDescription.size() <= 2000)) &&
+             isValidUrl(data.streamUrl) &&
+             isValidUrl(data.downloadUrl) &&
+             (!('duration' in data) || (data.duration is string && data.duration.size() <= 50)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSocialSettings(data) {
+      return isValidUrl(data.instagramLink) &&
+             isValidUrl(data.telegramLink) &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWatchProgress(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 150 &&
+             isValidUrl(data.posterUrl) &&
+             isValidContentType(data.type) &&
+             (!('episodeId' in data) || (data.episodeId is string && data.episodeId.size() <= 128)) &&
+             (!('episodeLabel' in data) || (data.episodeLabel is string && data.episodeLabel.size() <= 80)) &&
+             data.positionMs is int && data.positionMs >= 0 &&
+             data.durationMs is int && data.durationMs >= 0 &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- Collection: users/{uid} (No PII stored in doc body) ---
+    match /users/{uid} {
+      allow get: if isSignedIn() && isValidId(uid);
+      allow list: if isSignedIn();
+
+      allow create: if isSignedIn() &&
+                       isValidId(uid) &&
+                       request.auth.uid == uid &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().uid == uid &&
+                       incoming().blocked == false &&
+                       (incoming().role == 'user' || isAdmin()) &&
+                       incoming().keys().hasAll(['uid', 'fullName', 'username', 'usernameLower', 'blocked', 'role', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['uid', 'fullName', 'username', 'usernameLower', 'profilePic', 'bio', 'instagramLink', 'telegramLink', 'blocked', 'role', 'createdAt', 'updatedAt']);
+
+      allow update: if isSignedIn() &&
+                       isValidId(uid) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().uid == existing().uid &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (
+                           isAdmin() &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'username', 'usernameLower', 'profilePic', 'bio', 'instagramLink', 'telegramLink', 'blocked', 'role', 'updatedAt'])
+                         ) ||
+                         (
+                           request.auth.uid == uid &&
+                           incoming().blocked == existing().blocked &&
+                           incoming().role == existing().role &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'username', 'usernameLower', 'profilePic', 'bio', 'instagramLink', 'telegramLink', 'updatedAt']) &&
+                           isNotBlocked()
+                         )
+                       );
+
+      allow delete: if isAdmin() && isValidId(uid);
+
+      // Private per-user Continue Watching subcollection
+      match /watchProgress/{contentId} {
+        allow get: if isSignedIn() && isValidId(uid) && isValidId(contentId) && request.auth.uid == uid;
+        allow list: if isSignedIn() && request.auth.uid == uid;
+
+        allow create: if isSignedIn() &&
+                         isValidId(uid) && isValidId(contentId) &&
+                         request.auth.uid == uid &&
+                         isValidWatchProgress(incoming()) &&
+                         incoming().userId == uid &&
+                         incoming().keys().hasAll(['userId', 'title', 'posterUrl', 'type', 'positionMs', 'durationMs', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'posterUrl', 'type', 'episodeId', 'episodeLabel', 'positionMs', 'durationMs', 'updatedAt']) &&
+                         isNotBlocked();
+
+        allow update: if isSignedIn() &&
+                         isValidId(uid) && isValidId(contentId) &&
+                         isValidWatchProgress(incoming()) &&
+                         request.auth.uid == uid &&
+                         incoming().userId == existing().userId &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'posterUrl', 'type', 'episodeId', 'episodeLabel', 'positionMs', 'durationMs', 'updatedAt']) &&
+                         isNotBlocked();
+
+        allow delete: if isSignedIn() && isValidId(uid) && isValidId(contentId) && request.auth.uid == uid;
+      }
+    }
+
+    // --- Collection: usernames/{usernameLower} (Unique case-insensitive claims) ---
+    match /usernames/{usernameLower} {
+      allow get: if isSignedIn() && isValidUsernameLower(usernameLower);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidUsernameLower(usernameLower) &&
+                       isValidUsernameClaim(incoming(), usernameLower) &&
+                       incoming().uid == request.auth.uid &&
+                       incoming().keys().hasAll(['uid', 'usernameLower', 'createdAt']) &&
+                       incoming().keys().hasOnly(['uid', 'usernameLower', 'createdAt']) &&
+                       isNotBlocked();
+
+      allow update: if false;
+
+      allow delete: if isSignedIn() &&
+                       isValidUsernameLower(usernameLower) &&
+                       (existing().uid == request.auth.uid || isAdmin());
+    }
+
+    // --- Collection: content/{contentId} ---
+    match /content/{contentId} {
+      allow get: if isSignedIn() && isValidId(contentId);
+      allow list: if isSignedIn();
+
+      allow create: if isSignedIn() &&
+                       isValidId(contentId) &&
+                       isValidMediaContent(incoming()) &&
+                       isAdmin() &&
+                       incoming().createdBy == request.auth.uid &&
+                       incoming().keys().hasAll(['title', 'type', 'posterUrl', 'description', 'releaseYear', 'genre', 'duration', 'category', 'streamUrl', 'downloadUrl', 'createdBy', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['title', 'type', 'posterUrl', 'bannerUrl', 'description', 'releaseYear', 'genre', 'duration', 'category', 'streamUrl', 'downloadUrl', 'featured', 'trending', 'popular', 'createdBy', 'createdAt', 'updatedAt']);
+
+      allow update: if isSignedIn() &&
+                       isValidId(contentId) &&
+                       isValidMediaContent(incoming()) &&
+                       isAdmin() &&
+                       incoming().createdBy == existing().createdBy &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'type', 'posterUrl', 'bannerUrl', 'description', 'releaseYear', 'genre', 'duration', 'category', 'streamUrl', 'downloadUrl', 'featured', 'trending', 'popular', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(contentId);
+    }
+
+    // --- Collection: seasons/{seasonId} ---
+    match /seasons/{seasonId} {
+      allow get: if isSignedIn() && isValidId(seasonId);
+      allow list: if isSignedIn();
+
+      allow create: if isSignedIn() &&
+                       isValidId(seasonId) &&
+                       isValidSeason(incoming()) &&
+                       isAdmin() &&
+                       incoming().keys().hasAll(['contentId', 'seasonNumber', 'createdAt']) &&
+                       incoming().keys().hasOnly(['contentId', 'seasonNumber', 'seasonTitle', 'createdAt']) &&
+                       exists(/databases/$(database)/documents/content/$(incoming().contentId));
+
+      allow update: if isSignedIn() &&
+                       isValidId(seasonId) &&
+                       isValidSeason(incoming()) &&
+                       isAdmin() &&
+                       incoming().contentId == existing().contentId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['seasonNumber', 'seasonTitle']);
+
+      allow delete: if isAdmin() && isValidId(seasonId);
+    }
+
+    // --- Collection: episodes/{episodeId} ---
+    match /episodes/{episodeId} {
+      allow get: if isSignedIn() && isValidId(episodeId);
+      allow list: if isSignedIn();
+
+      allow create: if isSignedIn() &&
+                       isValidId(episodeId) &&
+                       isValidEpisode(incoming()) &&
+                       isAdmin() &&
+                       incoming().keys().hasAll(['contentId', 'seasonId', 'seasonNumber', 'episodeNumber', 'episodeTitle', 'streamUrl', 'downloadUrl', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['contentId', 'seasonId', 'seasonNumber', 'episodeNumber', 'episodeTitle', 'episodePoster', 'episodeDescription', 'streamUrl', 'downloadUrl', 'duration', 'createdAt', 'updatedAt']) &&
+                       exists(/databases/$(database)/documents/content/$(incoming().contentId));
+
+      allow update: if isSignedIn() &&
+                       isValidId(episodeId) &&
+                       isValidEpisode(incoming()) &&
+                       isAdmin() &&
+                       incoming().contentId == existing().contentId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['seasonId', 'seasonNumber', 'episodeNumber', 'episodeTitle', 'episodePoster', 'episodeDescription', 'streamUrl', 'downloadUrl', 'duration', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(episodeId);
+    }
+
+    // --- Document: settings/social ---
+    match /settings/social {
+      allow get: if isSignedIn();
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidSocialSettings(incoming()) &&
+                       isAdmin() &&
+                       incoming().keys().hasAll(['instagramLink', 'telegramLink', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['instagramLink', 'telegramLink', 'updatedAt']);
+
+      allow update: if isSignedIn() &&
+                       isValidSocialSettings(incoming()) &&
+                       isAdmin() &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['instagramLink', 'telegramLink', 'updatedAt']);
+
+      allow delete: if false;
+    }
+  }
+}

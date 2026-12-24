@@ -1,0 +1,154 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public member profile stored in users/{uid} without PII (no email/phone). Admin status is verified via Firebase Auth token email.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID matching document ID." },
+        "fullName": { "type": "string", "description": "Member display full name (1-80 chars)." },
+        "username": { "type": "string", "description": "Unique display username preserving case (3-30 chars)." },
+        "usernameLower": { "type": "string", "description": "Lowercase username for case-insensitive uniqueness." },
+        "profilePic": { "type": "string", "description": "HTTPS URL or compressed JPEG/PNG/WebP data URI avatar." },
+        "bio": { "type": "string", "description": "Short member biography (max 300 chars)." },
+        "instagramLink": { "type": "string", "description": "Member Instagram profile URL (optional)." },
+        "telegramLink": { "type": "string", "description": "Member Telegram profile URL (optional)." },
+        "blocked": { "type": "boolean", "description": "Whether member is blocked by Admin." },
+        "role": { "type": "string", "enum": ["user", "admin"], "description": "Display role managed by Admin." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of registration (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update (FieldValue.serverTimestamp())." }
+      },
+      "required": ["uid", "fullName", "username", "usernameLower", "blocked", "role", "createdAt", "updatedAt"]
+    },
+    "UsernameClaim": {
+      "title": "UsernameClaim",
+      "description": "Atomic case-insensitive username reservation document.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Owner UID claiming this username." },
+        "usernameLower": { "type": "string", "description": "Lowercase username matching document ID." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["uid", "usernameLower", "createdAt"]
+    },
+    "MediaContent": {
+      "title": "MediaContent",
+      "description": "Movie, Anime, or Web Series catalog item.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Title of the movie, anime, or web series." },
+        "type": { "type": "string", "enum": ["movie", "anime", "web_series"], "description": "Content format type." },
+        "posterUrl": { "type": "string", "description": "Poster image HTTPS URL." },
+        "bannerUrl": { "type": "string", "description": "Optional widescreen banner HTTPS URL." },
+        "description": { "type": "string", "description": "Full synopsis/description." },
+        "releaseYear": { "type": "integer", "description": "Release year (1900-2100)." },
+        "genre": { "type": "string", "description": "Comma-separated genre tags." },
+        "duration": { "type": "string", "description": "Movie length (e.g. '2h 10m') or series runtime label." },
+        "category": {
+          "type": "string",
+          "enum": ["Movies", "Anime", "Web Series", "Bollywood", "Hollywood", "South Indian", "Korean Series", "Animated Movies", "Other Content"],
+          "description": "Primary catalog category."
+        },
+        "streamUrl": { "type": "string", "description": "Authorized streaming URL for movies." },
+        "downloadUrl": { "type": "string", "description": "Authorized unique download URL for movies." },
+        "featured": { "type": "boolean", "description": "Highlight in hero featured banner." },
+        "trending": { "type": "boolean", "description": "Show in Trending Movies rail." },
+        "popular": { "type": "boolean", "description": "Show in Popular Content rail." },
+        "createdBy": { "type": "string", "description": "Admin UID that created this document." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["title", "type", "posterUrl", "description", "releaseYear", "genre", "duration", "category", "streamUrl", "downloadUrl", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Season": {
+      "title": "Season",
+      "description": "Season belonging to an Anime or Web Series content document.",
+      "type": "object",
+      "properties": {
+        "contentId": { "type": "string", "description": "Parent content document ID." },
+        "seasonNumber": { "type": "integer", "description": "1-based season number." },
+        "seasonTitle": { "type": "string", "description": "Optional season subtitle." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["contentId", "seasonNumber", "createdAt"]
+    },
+    "Episode": {
+      "title": "Episode",
+      "description": "Individual episode with its own independent streaming and download URLs.",
+      "type": "object",
+      "properties": {
+        "contentId": { "type": "string", "description": "Parent content document ID." },
+        "seasonId": { "type": "string", "description": "Parent season document ID." },
+        "seasonNumber": { "type": "integer", "description": "Season number." },
+        "episodeNumber": { "type": "integer", "description": "Episode number." },
+        "episodeTitle": { "type": "string", "description": "Episode title." },
+        "episodePoster": { "type": "string", "description": "Optional episode thumbnail HTTPS URL." },
+        "episodeDescription": { "type": "string", "description": "Optional episode synopsis." },
+        "streamUrl": { "type": "string", "description": "Independent streaming URL for this episode." },
+        "downloadUrl": { "type": "string", "description": "Independent download URL for this episode." },
+        "duration": { "type": "string", "description": "Optional episode runtime (e.g. '24m')." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["contentId", "seasonId", "seasonNumber", "episodeNumber", "episodeTitle", "streamUrl", "downloadUrl", "createdAt", "updatedAt"]
+    },
+    "SocialSettings": {
+      "title": "SocialSettings",
+      "description": "Official Instagram and Telegram URLs managed exclusively by Admin.",
+      "type": "object",
+      "properties": {
+        "instagramLink": { "type": "string", "description": "Official Instagram URL." },
+        "telegramLink": { "type": "string", "description": "Official Telegram URL." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["instagramLink", "telegramLink", "updatedAt"]
+    },
+    "WatchProgress": {
+      "title": "WatchProgress",
+      "description": "Per-user Continue Watching entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "title": { "type": "string", "description": "Content title." },
+        "posterUrl": { "type": "string", "description": "Poster image URL." },
+        "type": { "type": "string", "enum": ["movie", "anime", "web_series"], "description": "Content format type." },
+        "episodeId": { "type": "string", "description": "Last watched episode document ID (optional)." },
+        "episodeLabel": { "type": "string", "description": "Display label e.g. 'S1 E2' (optional)." },
+        "positionMs": { "type": "integer", "description": "Playback position in milliseconds." },
+        "durationMs": { "type": "integer", "description": "Total duration in milliseconds." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "title", "posterUrl", "type", "positionMs", "durationMs", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Public member profiles with blocked/role controls enforced by Admin."
+    },
+    "/usernames/{usernameLower}": {
+      "schema": { "$ref": "#/entities/UsernameClaim" },
+      "description": "Unique lowercase username claims."
+    },
+    "/content/{contentId}": {
+      "schema": { "$ref": "#/entities/MediaContent" },
+      "description": "Movies, Anime, Web Series catalog documents."
+    },
+    "/seasons/{seasonId}": {
+      "schema": { "$ref": "#/entities/Season" },
+      "description": "Season documents linked to parent content."
+    },
+    "/episodes/{episodeId}": {
+      "schema": { "$ref": "#/entities/Episode" },
+      "description": "Individual episode documents with independent stream and download URLs."
+    },
+    "/settings/social": {
+      "schema": { "$ref": "#/entities/SocialSettings" },
+      "description": "Official Instagram and Telegram social links."
+    },
+    "/users/{userId}/watchProgress/{contentId}": {
+      "schema": { "$ref": "#/entities/WatchProgress" },
+      "description": "Private Continue Watching history per user."
+    }
+  }
+}
